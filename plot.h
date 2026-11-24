@@ -42,8 +42,9 @@ void plot(const u64 EPOCHS, const f32* losses) {
   f32 min = INFINITY;
 
   for (u64 i = 0; i < EPOCHS; ++i) {
-    max = losses[i] > max ? losses[i] : max;
-    min = losses[i] < min ? losses[i] : max;
+    f32 l = losses[i];
+    max = MAX(max, l);
+    min = MIN(min, l);
   }
 
   const u64 PLOT_WIDTH = 71;

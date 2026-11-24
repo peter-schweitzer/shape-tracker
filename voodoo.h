@@ -34,6 +34,8 @@
   memset(name, 0, sizeof(type))
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 #define IDX2IDXS(idx, idxs, rank, dims) \
   {                                     \
