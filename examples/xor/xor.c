@@ -179,12 +179,14 @@ int main(void) {
 #pragma endregion
 
 #ifdef PLOT
+  set_plot_styles('*', (TERM_STYLE){.fg_col = BLUE, .bold = ON, .fg_int = true}, (TERM_STYLE){.fg_col = RED, .bold = ON, .fg_int = true}, (TERM_STYLE){.fg_col = YELLOW, .bold = ON, .fg_int = true});
   plot(EPOCHS, losses);
 #endif
 
 #pragma region cleanup
 #ifdef PLOT
   free(losses);
+  reset_plot_styles();
 #endif
 
   destroy_tensor(y);
