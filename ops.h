@@ -526,13 +526,3 @@ tensor_t* op_matmul(const tensor_t* a, const tensor_t* b) {
   return out;
 }
 #pragma endregion
-
-/**
- * TODO: impl the following ops
- *
- * SOFTMAX_DV   "softmax'"   // R = softmax'(X)
- * SIGMOID_DV   "sigmoid'"   // R = sigmoid'(X)
- * SILU_DV      "SiLU'"      // R = silu'(X)
- * RELU_DV      "ReLU'"      // R = relu'(X)
- * GELU_DV      "GeLU'"      // R = gelu'(X)
- */
