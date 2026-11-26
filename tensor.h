@@ -108,6 +108,8 @@ u64 idx(const tensor_t* t, u64 idxs[MAX_TENSOR_DIMS]) {
 }
 
 f32 get(const tensor_t* t, u64 idxs[MAX_TENSOR_DIMS]) { return t->buff->data[idx(t, idxs)]; }
+f32* get_ptr(const tensor_t* t, u64 idxs[MAX_TENSOR_DIMS]) { return &(t->buff->data[idx(t, idxs)]); }
+
 void set(tensor_t* t, u64 idxs[MAX_TENSOR_DIMS], f32 val) { t->buff->data[idx(t, idxs)] = val; }
 
 void fill(tensor_t* t, f32 val) {

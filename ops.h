@@ -31,73 +31,49 @@
 #define GEN_BINARY_SCALAR_OUT_OF_PLACE_OP(name) \
   tensor_t* name(const tensor_t* a, f32 b) { return name##_(clone_tensor(a), b); }
 
+#define BASE_BINARY_BASE(op)              \
+  LOAD_TENSOR_META(a);                    \
+  u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);    \
+  for (u64 idx = 0; idx < numel; ++idx) { \
+    IDX2IDXS(idx, idxs, rank, dims)       \
+    op                                    \
+  }
+
+#define BASE_BINARY_TENSOR(name, op)                       \
+  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) { \
+    assert(same_shape(a, b));                              \
+    BASE_BINARY_BASE(op)                                   \
+    return a;                                              \
+  }
+
+#define BASE_BINARY_SCALAR(name, op)                 \
+  tensor_t* op_##name##_(tensor_t* a, const f32 b) { \
+    BASE_BINARY_BASE(op)                             \
+    return a;                                        \
+  }
+
 #pragma endregion
 
-#pragma region UNARY_ELEMENTWISE_FUNC_OPS
-#define UNARY_ELEMENTWISE_FUNC_OPS(_) \
-  /* name | op */                     \
-  _(sin, sinf)                        \
-  _(cos, cosf)                        \
-  _(tan, tanf)                        \
-  _(sinh, sinhf)                      \
-  _(cosh, coshf)                      \
-  _(tanh, tanhf)                      \
-  _(sqrt, sqrtf)                      \
-  _(log, logf)                        \
-  _(round, roundf)                    \
-  _(exp, expf)                        \
-  _(abs, ABS)
-
-#define _(name, op)                         \
-  tensor_t* op_##name##_(tensor_t* p) {     \
-    LOAD_TENSOR_META(p);                    \
-                                            \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);    \
-    for (u64 idx = 0; idx < numel; ++idx) { \
-      IDX2IDXS(idx, idxs, rank, dims)       \
-                                            \
-      f32 v = get(p, idxs);                 \
-      set(p, idxs, op(v));                  \
-    }                                       \
-                                            \
-    return p;                               \
-  }                                         \
-                                            \
-  GEN_UNARY_OUT_OF_PLACE_OP(op_##name)
-
-UNARY_ELEMENTWISE_FUNC_OPS(_)
-#undef _
-#pragma endregion
-
-#pragma region UNARY_ELEMENTWISE_OP_OPS
-#define UNARY_ELEMENTWISE_OP_OPS(_) \
-  /* name | op */                   \
-  _(neg, -)
-
-#define _(name, op)                         \
-  tensor_t* op_##name##_(tensor_t* p) {     \
-    LOAD_TENSOR_META(p);                    \
-                                            \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);    \
-    for (u64 idx = 0; idx < numel; ++idx) { \
-      IDX2IDXS(idx, idxs, rank, dims)       \
-                                            \
-      f32 v = get(p, idxs);                 \
-      set(p, idxs, (op v));                 \
-    }                                       \
-                                            \
-    return p;                               \
-  }                                         \
-                                            \
-  GEN_UNARY_OUT_OF_PLACE_OP(op_##name)
-
-UNARY_ELEMENTWISE_OP_OPS(_)
-#undef _
-#pragma endregion
-
-#pragma region UNARY_ELEMENTWISE_MACRO_OPS
-#define UNARY_ELEMENTWISE_MACRO_OPS(_)                                                       \
+#pragma region UNARY_ELEMENTWISE_OPS
+#define UNARY_ELEMENTWISE_OPS(_)                                                             \
   /* name | op */                                                                            \
+  /* op */                                                                                   \
+  _(neg, (-v))                                                                               \
+  /* trig function */                                                                        \
+  _(sin, sinf(v))                                                                            \
+  _(cos, cosf(v))                                                                            \
+  _(tan, tanf(v))                                                                            \
+  _(sinh, sinhf(v))                                                                          \
+  _(cosh, coshf(v))                                                                          \
+  _(tanh, tanhf(v))                                                                          \
+  /* function */                                                                             \
+  _(sqrt, sqrtf(v))                                                                          \
+  _(log, logf(v))                                                                            \
+  _(round, roundf(v))                                                                        \
+  _(exp, expf(v))                                                                            \
+  /* function macro */                                                                       \
+  _(abs, ABS(v))                                                                             \
+  /* macro */                                                                                \
   _(sqr, (v * v))                                                                            \
   _(tanh_dv, (1.0 - v * v))                                                                  \
   _(step, (v >= 0.0f ? 1.0f : 0.0f))                                                         \
@@ -106,13 +82,13 @@ UNARY_ELEMENTWISE_OP_OPS(_)
   _(relu, (v > 0.0f ? v : 0.0f))                                                             \
   _(silu, (v / (1.0f + expf(-v))))                                                           \
   /* GELU(x) = 0.5x[1+erf(x/√2)] = 0.5x[1+erf((1/√2)·x)] */                                  \
-  _(gelu, (0.5f * v * (1.0f + erff(INV_SQRT_2 * v))))                                        \
+  _(precise_gelu, (0.5f * v * (1.0f + erff(INV_SQRT_2 * v))))                                \
   /* GELU(x) ≃ 0.5x(1+tanh[√(2/π)(x+0.044715x^3)]) = 0.5x(1+tanh[√(2/π)·x(1+0.044715x²)]) */ \
-  _(fast_gelu, (0.5f * v * (1.0f + tanhf(SQRT_2_DIV_PI * v * (1 + GELU_COEFF * v * v)))))    \
+  _(gelu, (0.5f * v * (1.0f + tanhf(SQRT_2_DIV_PI * v * (1 + GELU_COEFF * v * v)))))         \
   /* GELU(x) ≈ x·sigmoid(1.702x) */                                                          \
-  _(very_fast_gelu, (v / (1.0f + expf(-1.702 * v))))
+  _(fast_gelu, (v / (1.0f + expf(-1.702 * v))))
 
-#define _(name, macro)                      \
+#define _(name, op)                         \
   tensor_t* op_##name##_(tensor_t* p) {     \
     LOAD_TENSOR_META(p);                    \
                                             \
@@ -120,8 +96,9 @@ UNARY_ELEMENTWISE_OP_OPS(_)
     for (u64 idx = 0; idx < numel; ++idx) { \
       IDX2IDXS(idx, idxs, rank, dims)       \
                                             \
-      f32 v = get(p, idxs);                 \
-      set(p, idxs, macro);                  \
+      f32* v_ptr = get_ptr(p, idxs);        \
+      f32 v = *v_ptr;                       \
+      *v_ptr = op;                          \
     }                                       \
                                             \
     return p;                               \
@@ -129,7 +106,7 @@ UNARY_ELEMENTWISE_OP_OPS(_)
                                             \
   GEN_UNARY_OUT_OF_PLACE_OP(op_##name)
 
-UNARY_ELEMENTWISE_MACRO_OPS(_)
+UNARY_ELEMENTWISE_OPS(_)
 #undef _
 #pragma endregion
 
@@ -138,24 +115,12 @@ UNARY_ELEMENTWISE_MACRO_OPS(_)
   /* name | op */                      \
   _(pow, powf)
 
-#define _(name, op)                                        \
-  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) { \
-    assert(same_shape(a, b));                              \
-                                                           \
-    LOAD_TENSOR_META(a);                                   \
-                                                           \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                   \
-    for (u64 idx = 0; idx < numel; ++idx) {                \
-      IDX2IDXS(idx, idxs, rank, dims)                      \
-                                                           \
-      f32 v_a = get(a, idxs);                              \
-      f32 v_b = get(b, idxs);                              \
-      set(a, idxs, op(v_a, v_b));                          \
-    }                                                      \
-                                                           \
-    return a;                                              \
-  }                                                        \
-                                                           \
+#define _(name, op)                        \
+  BASE_BINARY_TENSOR(name, {               \
+    f32* v_a_ptr = get_ptr(a, idxs);       \
+    *v_a_ptr = op(*v_a_ptr, get(b, idxs)); \
+  })                                       \
+                                           \
   GEN_BINARY_OUT_OF_PLACE_OP(op_##name)
 
 BINARY_ELEMENTWISE_FUNC_OPS(_)
@@ -163,73 +128,64 @@ BINARY_ELEMENTWISE_FUNC_OPS(_)
 #undef _
 #pragma endregion
 
-#pragma region BINARY_ELEMENTWISE_OP_OPS
-#define BINARY_ELEMENTWISE_OP_OPS(_) \
-  /* name | op */                    \
-  _(add, +)                          \
-  _(sub, -)                          \
-  _(mul, *)                          \
-  _(divide, /)
+#pragma region BINARY_ELEMENTWISE_ASSIGNMENT_OPS
+#define BINARY_ELEMENTWISE_ASSIGNMENT_OPS(_) \
+  /* name | assignment */                    \
+  _(add, +=)                                 \
+  _(sub, -=)                                 \
+  _(mul, *=)                                 \
+  _(div, /=)
 
-#define _(name, op)                                        \
-  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) { \
-    assert(same_shape(a, b));                              \
-                                                           \
-    LOAD_TENSOR_META(a);                                   \
-                                                           \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                   \
-    for (u64 idx = 0; idx < numel; ++idx) {                \
-      IDX2IDXS(idx, idxs, rank, dims)                      \
-                                                           \
-      f32 v_a = get(a, idxs);                              \
-      f32 v_b = get(b, idxs);                              \
-      set(a, idxs, (v_a op v_b));                          \
-    }                                                      \
-                                                           \
-    return a;                                              \
-  }                                                        \
-                                                           \
+#define _(name, assignment)                                                \
+  BASE_BINARY_TENSOR(name, { *get_ptr(a, idxs) assignment get(b, idxs); }) \
+                                                                           \
   GEN_BINARY_OUT_OF_PLACE_OP(op_##name)
 
-BINARY_ELEMENTWISE_OP_OPS(_)
+BINARY_ELEMENTWISE_ASSIGNMENT_OPS(_)
 #undef _
 #pragma endregion
 
-#pragma region BINARY_SCALAR_OP_OPS
-#define BINARY_SCALAR_OP_OPS(_) \
-  /* name | op */               \
-  _(add_s, +)                   \
-  _(sub_s, -)                   \
-  _(mul_s, *)                   \
-  _(div_s, /)
+#pragma region BINARY_SCALAR_FUNC_OPS
+#define BINARY_SCALAR_OPS(_) \
+  /* name | op */            \
+  _(pow_s, powf((*v_ptr), b))
 
-#define _(name, op)                            \
-  tensor_t* op_##name##_(tensor_t* a, f32 b) { \
-    LOAD_TENSOR_META(a);                       \
-                                               \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);       \
-    for (u64 idx = 0; idx < numel; ++idx) {    \
-      IDX2IDXS(idx, idxs, rank, dims)          \
-                                               \
-      f32 v_a = get(a, idxs);                  \
-      set(a, idxs, (v_a op b));                \
-    }                                          \
-                                               \
-    return a;                                  \
-  }                                            \
-                                               \
+#define _(name, op)                \
+  BASE_BINARY_SCALAR(name, {       \
+    f32* v_ptr = get_ptr(a, idxs); \
+    *v_ptr = op;                   \
+  })                               \
+                                   \
   GEN_BINARY_SCALAR_OUT_OF_PLACE_OP(op_##name)
 
-BINARY_SCALAR_OP_OPS(_)
+BINARY_SCALAR_OPS(_)
+#undef _
+#pragma endregion
+
+#pragma region BINARY_SCALAR_ASSIGN_OPS
+#define BINARY_SCALAR_ASSIGN_OPS(_) \
+  /* name | assignment */           \
+  _(add_s, +=)                      \
+  _(sub_s, -=)                      \
+  _(mul_s, *=)                      \
+  _(div_s, /=)
+
+#define _(name, assignment)                                     \
+  BASE_BINARY_SCALAR(name, { *get_ptr(a, idxs) assignment b; }) \
+                                                                \
+  GEN_BINARY_SCALAR_OUT_OF_PLACE_OP(op_##name)
+
+BINARY_SCALAR_ASSIGN_OPS(_)
 
 #undef _
 #pragma endregion
 
-#pragma region REDUCE_FUNC_OPS
-#define REDUCE_FUNC_OPS(_)            \
+#pragma region REDUCE_OPS
+#define REDUCE_OPS(_)                 \
   /* name | op | initial acc value */ \
-  _(min, fminf, INFINITY)             \
-  _(max, fmaxf, -INFINITY)
+  _(sum, (acc + v), 0)                \
+  _(min, MIN(acc, v), INFINITY)       \
+  _(max, MAX(acc, v), -INFINITY)
 
 #define _(name, op, acc_init)               \
   f32 op_##name(tensor_t* p) {              \
@@ -241,38 +197,13 @@ BINARY_SCALAR_OP_OPS(_)
       IDX2IDXS(idx, idxs, rank, dims)       \
                                             \
       f32 v = get(p, idxs);                 \
-      acc = op(acc, v);                     \
+      acc = op;                             \
     }                                       \
                                             \
     return acc;                             \
   }
 
-REDUCE_FUNC_OPS(_)
-#undef _
-#pragma endregion
-
-#pragma region REDUCE_OP_OPS
-#define REDUCE_OP_OPS(_)              \
-  /* name | op | initial acc value */ \
-  _(sum, +, 0)
-
-#define _(name, op, acc_init)               \
-  f32 op_##name(tensor_t* p) {              \
-    LOAD_TENSOR_META(p);                    \
-                                            \
-    f32 acc = ((f32)(acc_init));            \
-    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);    \
-    for (u64 idx = 0; idx < numel; ++idx) { \
-      IDX2IDXS(idx, idxs, rank, dims)       \
-                                            \
-      f32 v = get(p, idxs);                 \
-      acc = (acc op v);                     \
-    }                                       \
-                                            \
-    return acc;                             \
-  }
-
-REDUCE_OP_OPS(_)
+REDUCE_OPS(_)
 #undef _
 
 f32 op_mean(tensor_t* p) { return op_sum(p) / p->n_el; }
