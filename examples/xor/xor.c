@@ -18,20 +18,7 @@
 #include "plot.h"
 #endif
 
-tensor_t* linear(tensor_t* x, tensor_t* weight, tensor_t* bias) {
-  tensor_t* r = op_matmul(x, weight);
-
-  u64* dims_r = r->dims;
-  assert(dims_r[1] == bias->dims[1]);
-
-  for (u64 i = 0; i < dims_r[0]; ++i) {
-    tensor_t* s_r = op_slice(r, I_DIMS(i, 0), I_DIMS(i, -1), U_DIMS(1, 1));
-    op_add_(s_r, bias);
-    destroy_tensor(s_r);
-  }
-
-  return r;
-}
+tensor_t* linear(tensor_t* x, tensor_t* weight, tensor_t* bias) { return op_add_(op_matmul(x, weight), bias); }
 
 void xor_forward(tensor_t** hidden, tensor_t** y_hat, tensor_t* x, tensor_t* w1, tensor_t* b1, tensor_t* w2, tensor_t* b2) {
   (*hidden) = op_tanh_(linear(x, w1, b1));
@@ -63,8 +50,8 @@ void xor_backward(tensor_t* hidden, tensor_t* y_hat, tensor_t* x, tensor_t* y, t
   tensor_t* dw2 = op_matmul(op_transpose_(hidden), error_output);
   destroy_tensor(hidden);
 
-  tensor_t* db2 = make_tensor_from_shape(2, U_DIMS(1, 1));
-  set(db2, U_DIMS(0, 0), op_sum(error_output));
+  tensor_t* db2 = make_tensor_from_shape(1, U_DIMS(1));
+  set(db2, U_DIMS(0), op_sum(error_output));
   destroy_tensor(error_output);
 
   tensor_t* dw1;
@@ -74,13 +61,13 @@ void xor_backward(tensor_t* hidden, tensor_t* y_hat, tensor_t* x, tensor_t* y, t
     destroy_tensor(x_T);
   }
 
-  tensor_t* db1 = make_tensor_from_shape(2, U_DIMS(1, 2));
+  tensor_t* db1 = make_tensor_from_shape(1, U_DIMS(2));
   {
     tensor_t* error_hidden_0 = op_slice(error_hidden, I_DIMS(0, 0), I_DIMS(-1, 0), U_DIMS(1, 1));
     tensor_t* error_hidden_1 = op_slice(error_hidden, I_DIMS(0, 1), I_DIMS(-1, 1), U_DIMS(1, 1));
 
-    set(db1, U_DIMS(0, 0), op_sum(error_hidden_0));
-    set(db1, U_DIMS(0, 1), op_sum(error_hidden_1));
+    set(db1, U_DIMS(0), op_sum(error_hidden_0));
+    set(db1, U_DIMS(1), op_sum(error_hidden_1));
 
     destroy_tensor(error_hidden_1);
     destroy_tensor(error_hidden_0);
@@ -112,13 +99,10 @@ int main(void) {
   // set_rand_seed(3426451894); // this is a good seed I found
 
   tensor_t* w1 = make_rand_from_shape(2, U_DIMS(2, 2));
-
-  tensor_t* b1 = make_tensor_from_shape(2, U_DIMS(1, 2));
-  fill(b1, 0.0);
+  tensor_t* b1 = make_zeros_from_shape(1, U_DIMS(2));
 
   tensor_t* w2 = make_rand_from_shape(2, U_DIMS(2, 1));
-  tensor_t* b2 = make_tensor_from_shape(2, U_DIMS(1, 1));
-  fill(b2, 0.0);
+  tensor_t* b2 = make_zeros_from_shape(1, U_DIMS(1));
 #pragma endregion
 
 #pragma region input x
