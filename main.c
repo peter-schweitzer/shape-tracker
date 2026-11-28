@@ -7,6 +7,7 @@
 #define PART_2
 #define PART_3
 #define PART_4
+#define PART_5
 
 int main(void) {
 #ifdef PART_1
@@ -73,6 +74,21 @@ int main(void) {
 
     print_mat(c_T);
     destroy_tensor(c_T);
+  }
+#endif
+
+#ifdef PART_5
+  {
+    init_rand();
+    tensor_t* a = make_rand_from_shape(2, U_DIMS(2, 4));
+    tensor_t* b = make_rand_from_shape(2, U_DIMS(2, 2));
+
+    print_mat_with_name(a, "a([2, 4])");
+    print_mat_with_name(b, "b([2, 2])");
+
+    op_add_(a, b);
+
+    print_mat_with_name(a, "a([2, 4]) + b([2])");
   }
 #endif
 
