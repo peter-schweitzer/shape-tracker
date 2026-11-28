@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <math.h>
+#include <string.h>
 
 #include "fmt.h"
 #include "num_types.h"
@@ -136,13 +137,58 @@ BINARY_ELEMENTWISE_FUNC_OPS(_)
   _(mul, *=)                                 \
   _(div, /=)
 
-#define _(name, assignment)                                                \
-  BASE_BINARY_TENSOR(name, { *get_ptr(a, idxs) assignment get(b, idxs); }) \
-                                                                           \
+#define SHIFT_PAD_FRONT(t, field, pad_cnt, cpy_sz, padding) \
+  memmove(t->field + pad_cnt, t->field, cpy_sz);            \
+  for (u64 i = 0; i < pad_cnt; ++i) t->field[i] = padding
+
+#define _(name, assignment)                                      \
+  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {       \
+    bool is_same_shape = same_shape(a, b);                       \
+    if (!is_same_shape) assert(is_broadcastable_inplace(a, b));  \
+                                                                 \
+    LOAD_TENSOR_META(a);                                         \
+                                                                 \
+    tensor_t* _b;                                                \
+    if (is_same_shape || b->rank == rank)                        \
+      _b = (tensor_t*)b;                                         \
+    else {                                                       \
+      _b = copy_tensor((tensor_t*)b);                            \
+                                                                 \
+      u64 r_b = b->rank;                                         \
+      size_t pad_cnt = rank - r_b;                               \
+      size_t cpy_sz = sizeof(u64) * r_b;                         \
+                                                                 \
+      _b->rank = a->rank;                                        \
+                                                                 \
+      SHIFT_PAD_FRONT(_b, dims, pad_cnt, cpy_sz, 1);             \
+      SHIFT_PAD_FRONT(_b, offsets, pad_cnt, cpy_sz, 0);          \
+      /* the prepended strides don't matter in this contest */   \
+      /* but still get set properly for compleatness */          \
+      SHIFT_PAD_FRONT(_b, strides, pad_cnt, cpy_sz, b->n_el);    \
+    }                                                            \
+                                                                 \
+    u64 idxs_a[MAX_TENSOR_DIMS] = DIMS(0);                       \
+    for (u64 idx = 0; idx < numel; ++idx) {                      \
+      IDX2IDXS(idx, idxs_a, rank, dims)                          \
+                                                                 \
+      u64 idxs_b[MAX_TENSOR_DIMS] = DIMS(0);                     \
+      memcpy(idxs_b, idxs_a, sizeof(idxs_b));                    \
+      if (!is_same_shape)                                        \
+        for (u64 d = 0; d < rank; ++d) idxs_b[d] %= _b->dims[d]; \
+                                                                 \
+      *get_ptr(a, idxs_a) assignment get(_b, idxs_b);            \
+    }                                                            \
+                                                                 \
+    if (!is_same_shape) destroy_tensor(_b);                      \
+    return a;                                                    \
+  }                                                              \
+                                                                 \
   GEN_BINARY_OUT_OF_PLACE_OP(op_##name)
 
 BINARY_ELEMENTWISE_ASSIGNMENT_OPS(_)
+
 #undef _
+#undef SHIFT_PAD_FRONT
 #pragma endregion
 
 #pragma region BINARY_SCALAR_FUNC_OPS

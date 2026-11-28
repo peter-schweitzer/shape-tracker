@@ -90,10 +90,9 @@ tensor_t* clone_tensor(const tensor_t* t) {
 }
 
 tensor_t* copy_tensor(tensor_t* t) {
-  inc_rc(t->buff);
-
   ALLOC_PTR(tensor_t, c);
   memcpy(c, t, sizeof(tensor_t));
+  inc_rc(c->buff);
 
   return c;
 }
@@ -157,6 +156,23 @@ bool is_same(const tensor_t* a, const tensor_t* b) {
     IDX2IDXS(idx, idxs, rank, a->dims)
     if (get(a, idxs) != get(b, idxs)) return false;
   }
+
+  return true;
+}
+
+bool is_broadcastable_inplace(const tensor_t* a, const tensor_t* b) {
+  u64 r_a = a->rank;
+  const u64* dims_a = a->dims;
+
+  u64 r_b = b->rank;
+  const u64* dims_b = b->dims;
+
+  if (r_b > r_a)
+    for (u64 r = r_b - r_a; r > 0; --r)
+      if (dims_b[r - 1] != 1) return false;
+
+  for (u64 r = MIN(r_a, r_b); r > 0; --r)
+    if (dims_a[r_a - r] % dims_b[r_b - r] != 0) return false;
 
   return true;
 }
