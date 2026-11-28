@@ -12,10 +12,10 @@ typedef struct data_buff_t {
   u64 rc;
 } data_buff_t;
 
-#define ALLOC_DATA_BUFF(name, data_size, n_el)                 \
-  data_buff_t* name = malloc(sizeof(data_buff_t) + data_size); \
-  name->data = ((f32*)(((size_t)name) + sizeof(data_buff_t))); \
-  name->n_el = n_el;                                           \
+#define ALLOC_DATA_BUFF(name, data_size, n_el)                  \
+  data_buff_t* name = malloc(sizeof(data_buff_t) + data_size);  \
+  name->data = (f32*)(((uintptr_t)name) + sizeof(data_buff_t)); \
+  name->n_el = n_el;                                            \
   name->rc = 1
 
 data_buff_t* make_dat_buff(u64 n_el) {
@@ -45,3 +45,5 @@ data_buff_t* clone_data_buff(const data_buff_t* d) {
 
   return c;
 }
+
+#undef ALLOC_DATA_BUFF
