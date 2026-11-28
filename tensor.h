@@ -133,7 +133,7 @@ tensor_t* make_contiguous(const tensor_t* t) {
   return c;
 }
 
-bool same_shape(const tensor_t* a, const tensor_t* b) {
+bool is_same_shape(const tensor_t* a, const tensor_t* b) {
   u64 rank = a->rank;
   if (rank != b->rank) return false;
 

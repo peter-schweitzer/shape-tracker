@@ -42,7 +42,7 @@
 
 #define BASE_BINARY_TENSOR(name, op)                       \
   tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) { \
-    assert(same_shape(a, b));                              \
+    assert(is_same_shape(a, b));                           \
     BASE_BINARY_BASE(op)                                   \
     return a;                                              \
   }
@@ -143,15 +143,15 @@ BINARY_ELEMENTWISE_FUNC_OPS(_)
 
 #define _(name, assignment)                                      \
   tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {       \
-    bool is_same_shape = same_shape(a, b);                       \
-    if (!is_same_shape) assert(is_broadcastable_inplace(a, b));  \
+    bool same_shape = is_same_shape(a, b);                       \
+    if (!same_shape) assert(is_broadcastable_inplace(a, b));     \
                                                                  \
     LOAD_TENSOR_META(a);                                         \
                                                                  \
     tensor_t* _b;                                                \
-    if (is_same_shape || b->rank == rank)                        \
+    if (same_shape || b->rank == rank) {                         \
       _b = (tensor_t*)b;                                         \
-    else {                                                       \
+    } else {                                                     \
       _b = copy_tensor((tensor_t*)b);                            \
                                                                  \
       u64 r_b = b->rank;                                         \
@@ -173,13 +173,13 @@ BINARY_ELEMENTWISE_FUNC_OPS(_)
                                                                  \
       u64 idxs_b[MAX_TENSOR_DIMS] = DIMS(0);                     \
       memcpy(idxs_b, idxs_a, sizeof(idxs_b));                    \
-      if (!is_same_shape)                                        \
+      if (!same_shape)                                           \
         for (u64 d = 0; d < rank; ++d) idxs_b[d] %= _b->dims[d]; \
                                                                  \
       *get_ptr(a, idxs_a) assignment get(_b, idxs_b);            \
     }                                                            \
                                                                  \
-    if (!is_same_shape) destroy_tensor(_b);                      \
+    if (!same_shape) destroy_tensor(_b);                         \
     return a;                                                    \
   }                                                              \
                                                                  \
