@@ -24,6 +24,8 @@ tensor_t* make_tensor(u64 n_el) {
   ALLOC_PTR(tensor_t, t);
 
   t->buff = make_dat_buff(n_el);
+  for (u64 i = 0; i < n_el; ++i) t->buff->data[i] = 1.0 * (i + 1);
+
   t->n_el = n_el;
   t->rank = 1;
   t->dims[0] = n_el;
@@ -32,12 +34,7 @@ tensor_t* make_tensor(u64 n_el) {
   return t;
 }
 
-void destroy_tensor(tensor_t* t) {
-  dec_rc(t->buff);
-  free(t);
-}
-
-tensor_t* make_tensor_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]) {
+tensor_t* make_uninited_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]) {
   u64 n_el = 1;
   for (u64 i = 0; i < rank; ++i) n_el *= dims[i];
 
@@ -54,6 +51,7 @@ tensor_t* make_tensor_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]
   t->buff = make_dat_buff(n_el);
   t->n_el = n_el;
   t->rank = rank;
+
   const u64* _dims = dims;
   CPY_FIELD(t, dims);
   CPY_FIELD(t, strides);
@@ -61,24 +59,32 @@ tensor_t* make_tensor_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]
   return t;
 }
 
+void destroy_tensor(tensor_t* t) {
+  dec_rc(t->buff);
+  free(t);
+}
+
 #pragma region INITIALIZER
-#define INITIALIZER(_) \
-  _(zeros, 0.0)        \
-  _(ones, 1.0)         \
+#define INITIALIZER(_)       \
+  /* name | init */          \
+  _(tensor, (1.0 * (i + 1))) \
+  _(zeroes, 0.0)             \
+  _(ones, 1.0)               \
   _(rand, get_rand_f32())
 
-#define _(name, init)                                                       \
-  tensor_t* make_##name##_from_shape(u64 rank, u64 dims[MAX_TENSOR_DIMS]) { \
-    tensor_t* t = make_tensor_from_shape(rank, dims);                       \
-    data_buff_t* db = t->buff;                                              \
-    for (u64 i = 0; i < db->n_el; ++i) {                                    \
-      db->data[i] = init;                                                   \
-    }                                                                       \
-    return t;                                                               \
+#define _(name, init)                                                                   \
+  tensor_t* make_##name##_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]) { \
+    tensor_t* t = make_uninited_from_shape(rank, dims);                                 \
+                                                                                        \
+    f32* data = t->buff->data;                                                          \
+    for (u64 i = 0; i < t->n_el; ++i) data[i] = init;                                   \
+                                                                                        \
+    return t;                                                                           \
   }
 
 INITIALIZER(_)
 #undef _
+#undef INITIALIZER
 #pragma endregion
 
 tensor_t* clone_tensor(const tensor_t* t) {
@@ -146,7 +152,7 @@ bool is_same_shape(const tensor_t* a, const tensor_t* b) {
 }
 
 bool is_same(const tensor_t* a, const tensor_t* b) {
-  if (!same_shape(a, b)) return false;
+  if (!is_same_shape(a, b)) return false;
 
   u64 n = a->n_el;
   u64 rank = a->rank;
