@@ -23,6 +23,24 @@
   LOAD_FIELD(p, rank);      \
   LOAD_FIELD(p, dims)
 
+#define SHIFT_PAD_FRONT(t, field, pad_cnt, cpy_sz, padding) \
+  memmove(t->field + pad_cnt, t->field, cpy_sz);            \
+  for (u64 i = 0; i < pad_cnt; ++i) t->field[i] = padding
+
+#define PAD_TENSOR(t, rank_t, rank)                          \
+  {                                                          \
+    size_t pad_cnt = rank - rank_t;                          \
+    size_t cpy_sz = sizeof(u64) * rank_t;                    \
+                                                             \
+    t->rank = rank;                                          \
+                                                             \
+    SHIFT_PAD_FRONT(t, dims, pad_cnt, cpy_sz, 1);            \
+    SHIFT_PAD_FRONT(t, offsets, pad_cnt, cpy_sz, 0);         \
+    /* the prepended strides don't matter in this contest */ \
+    /* but still get set properly for compleatness */        \
+    SHIFT_PAD_FRONT(t, strides, pad_cnt, cpy_sz, t->n_el);   \
+  }
+
 #define GEN_UNARY_OUT_OF_PLACE_OP(name) \
   tensor_t* name(const tensor_t* p) { return name##_(clone_tensor(p)); }
 
@@ -53,12 +71,56 @@
     return a;                                        \
   }
 
+#define BROADCASTABLE_BASE(name, op)                                     \
+  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {               \
+    if (is_same_shape(a, b)) {                                           \
+      LOAD_TENSOR_META(a);                                               \
+                                                                         \
+      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                               \
+      for (u64 idx = 0; idx < numel; ++idx) {                            \
+        IDX2IDXS(idx, idxs, rank, dims)                                  \
+                                                                         \
+        f32* v_a_ptr = get_ptr(a, idxs);                                 \
+        f32 v_b = get(b, idxs);                                          \
+                                                                         \
+        op                                                               \
+      }                                                                  \
+    } else {                                                             \
+      assert(is_broadcastable_inplace(a, b));                            \
+                                                                         \
+      LOAD_TENSOR_META(a);                                               \
+                                                                         \
+      tensor_t* c_b = copy_tensor((tensor_t*)b);                         \
+      u64 rank_b = b->rank;                                              \
+                                                                         \
+      if (rank_b != rank) PAD_TENSOR(c_b, rank_b, rank)                  \
+                                                                         \
+      u64* dims_cb = c_b->dims;                                          \
+                                                                         \
+      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                               \
+      u64 idxs_b[MAX_TENSOR_DIMS] = DIMS(0);                             \
+      for (u64 idx = 0; idx < numel; ++idx) {                            \
+        IDX2IDXS(idx, idxs, rank, dims)                                  \
+                                                                         \
+        for (u64 d = 0; d < rank; ++d) idxs_b[d] = idxs[d] % dims_cb[d]; \
+                                                                         \
+        f32* v_a_ptr = get_ptr(a, idxs);                                 \
+        f32 v_b = get(c_b, idxs_b);                                      \
+                                                                         \
+        op                                                               \
+      }                                                                  \
+                                                                         \
+      destroy_tensor(c_b);                                               \
+    }                                                                    \
+                                                                         \
+    return a;                                                            \
+  }
+
 #pragma endregion
 
 #pragma region UNARY_ELEMENTWISE_OPS
 #define UNARY_ELEMENTWISE_OPS(_)                                                             \
   /* name | op */                                                                            \
-  /* op */                                                                                   \
   _(neg, (-v))                                                                               \
   /* trig function */                                                                        \
   _(sin, sinf(v))                                                                            \
@@ -116,12 +178,9 @@ UNARY_ELEMENTWISE_OPS(_)
   /* name | op */                      \
   _(pow, powf)
 
-#define _(name, op)                        \
-  BASE_BINARY_TENSOR(name, {               \
-    f32* v_a_ptr = get_ptr(a, idxs);       \
-    *v_a_ptr = op(*v_a_ptr, get(b, idxs)); \
-  })                                       \
-                                           \
+#define _(name, op)                                       \
+  BROADCASTABLE_BASE(name, *v_a_ptr = op(*v_a_ptr, v_b);) \
+                                                          \
   GEN_BINARY_OUT_OF_PLACE_OP(op_##name)
 
 BINARY_ELEMENTWISE_FUNC_OPS(_)
@@ -137,58 +196,14 @@ BINARY_ELEMENTWISE_FUNC_OPS(_)
   _(mul, *=)                                 \
   _(div, /=)
 
-#define SHIFT_PAD_FRONT(t, field, pad_cnt, cpy_sz, padding) \
-  memmove(t->field + pad_cnt, t->field, cpy_sz);            \
-  for (u64 i = 0; i < pad_cnt; ++i) t->field[i] = padding
-
-#define _(name, assignment)                                      \
-  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {       \
-    bool same_shape = is_same_shape(a, b);                       \
-    if (!same_shape) assert(is_broadcastable_inplace(a, b));     \
-                                                                 \
-    LOAD_TENSOR_META(a);                                         \
-                                                                 \
-    tensor_t* _b;                                                \
-    if (same_shape || b->rank == rank) {                         \
-      _b = (tensor_t*)b;                                         \
-    } else {                                                     \
-      _b = copy_tensor((tensor_t*)b);                            \
-                                                                 \
-      u64 r_b = b->rank;                                         \
-      size_t pad_cnt = rank - r_b;                               \
-      size_t cpy_sz = sizeof(u64) * r_b;                         \
-                                                                 \
-      _b->rank = a->rank;                                        \
-                                                                 \
-      SHIFT_PAD_FRONT(_b, dims, pad_cnt, cpy_sz, 1);             \
-      SHIFT_PAD_FRONT(_b, offsets, pad_cnt, cpy_sz, 0);          \
-      /* the prepended strides don't matter in this contest */   \
-      /* but still get set properly for compleatness */          \
-      SHIFT_PAD_FRONT(_b, strides, pad_cnt, cpy_sz, b->n_el);    \
-    }                                                            \
-                                                                 \
-    u64 idxs_a[MAX_TENSOR_DIMS] = DIMS(0);                       \
-    for (u64 idx = 0; idx < numel; ++idx) {                      \
-      IDX2IDXS(idx, idxs_a, rank, dims)                          \
-                                                                 \
-      u64 idxs_b[MAX_TENSOR_DIMS] = DIMS(0);                     \
-      memcpy(idxs_b, idxs_a, sizeof(idxs_b));                    \
-      if (!same_shape)                                           \
-        for (u64 d = 0; d < rank; ++d) idxs_b[d] %= _b->dims[d]; \
-                                                                 \
-      *get_ptr(a, idxs_a) assignment get(_b, idxs_b);            \
-    }                                                            \
-                                                                 \
-    if (!same_shape) destroy_tensor(_b);                         \
-    return a;                                                    \
-  }                                                              \
-                                                                 \
+#define _(name, assignment)                          \
+  BROADCASTABLE_BASE(name, *v_a_ptr assignment v_b;) \
+                                                     \
   GEN_BINARY_OUT_OF_PLACE_OP(op_##name)
 
 BINARY_ELEMENTWISE_ASSIGNMENT_OPS(_)
 
 #undef _
-#undef SHIFT_PAD_FRONT
 #pragma endregion
 
 #pragma region BINARY_SCALAR_FUNC_OPS
@@ -208,12 +223,12 @@ BINARY_SCALAR_OPS(_)
 #undef _
 #pragma endregion
 
-#pragma region BINARY_SCALAR_ASSIGN_OPS
-#define BINARY_SCALAR_ASSIGN_OPS(_) \
-  /* name | assignment */           \
-  _(add_s, +=)                      \
-  _(sub_s, -=)                      \
-  _(mul_s, *=)                      \
+#pragma region BINARY_SCALAR_ASSIGNMENT_OPS
+#define BINARY_SCALAR_ASSIGNMENT_OPS(_) \
+  /* name | assignment */               \
+  _(add_s, +=)                          \
+  _(sub_s, -=)                          \
+  _(mul_s, *=)                          \
   _(div_s, /=)
 
 #define _(name, assignment)                                     \
@@ -221,7 +236,7 @@ BINARY_SCALAR_OPS(_)
                                                                 \
   GEN_BINARY_SCALAR_OUT_OF_PLACE_OP(op_##name)
 
-BINARY_SCALAR_ASSIGN_OPS(_)
+BINARY_SCALAR_ASSIGNMENT_OPS(_)
 
 #undef _
 #pragma endregion
@@ -503,3 +518,5 @@ tensor_t* op_matmul(const tensor_t* a, const tensor_t* b) {
   return out;
 }
 #pragma endregion
+
+// TODO: undef macros
