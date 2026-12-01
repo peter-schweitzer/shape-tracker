@@ -116,6 +116,55 @@
     return a;                                                             \
   }
 
+#define BROADCASTED_BASE(name, op)                                                        \
+  tensor_t* op_##name##_b(const tensor_t* a, const tensor_t* b) {                         \
+    if (is_broadcastable_inplace(a, b)) return op_##name(a, b);                           \
+                                                                                          \
+    assert(is_broadcastable(a, b));                                                       \
+                                                                                          \
+    u64 rank_a = a->rank;                                                                 \
+    u64 rank_b = b->rank;                                                                 \
+    u64 rank = MAX(rank_a, rank_b);                                                       \
+                                                                                          \
+    tensor_t* c_a = copy_tensor((tensor_t*)a);                                            \
+    if (rank_a < rank) PAD_TENSOR(c_a, rank_a, rank)                                      \
+                                                                                          \
+    tensor_t* c_b = copy_tensor((tensor_t*)b);                                            \
+    if (rank_b < rank) PAD_TENSOR(c_b, rank_b, rank)                                      \
+                                                                                          \
+    u64 dims[MAX_TENSOR_DIMS] = DIMS(0);                                                  \
+    for (u64 dim = 0; dim < rank; ++dim) dims[dim] = MAX(c_a->dims[dim], c_b->dims[dim]); \
+                                                                                          \
+    tensor_t* r = make_uninited_from_shape(rank, dims);                                   \
+    u64 numel = r->n_el;                                                                  \
+                                                                                          \
+    u64* dims_ca = c_a->dims;                                                             \
+    u64* dims_cb = c_b->dims;                                                             \
+                                                                                          \
+    u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                                                  \
+    u64 idxs_ca[MAX_TENSOR_DIMS] = DIMS(0);                                               \
+    u64 idxs_cb[MAX_TENSOR_DIMS] = DIMS(0);                                               \
+    for (u64 idx = 0; idx < numel; ++idx) {                                               \
+      IDX2IDXS(idx, idxs, rank, dims)                                                     \
+                                                                                          \
+      for (u64 dim = 0; dim < rank; ++dim) {                                              \
+        u64 i = idxs[dim];                                                                \
+        idxs_ca[dim] = i % dims_ca[dim];                                                  \
+        idxs_cb[dim] = i % dims_cb[dim];                                                  \
+      }                                                                                   \
+                                                                                          \
+      f32 v_a = get(c_a, idxs_ca);                                                        \
+      f32 v_b = get(c_b, idxs_cb);                                                        \
+                                                                                          \
+      set(r, idxs, op);                                                                   \
+    }                                                                                     \
+                                                                                          \
+    destroy_tensor(c_b);                                                                  \
+    destroy_tensor(c_a);                                                                  \
+                                                                                          \
+    return r;                                                                             \
+  }
+
 #pragma endregion
 
 #pragma region UNARY_ELEMENTWISE_OPS
@@ -206,6 +255,21 @@ BINARY_ELEMENTWISE_ASSIGNMENT_OPS(_)
 #undef _
 #pragma endregion
 
+#pragma region BINARY_ELEMENTWISE_BROADCASTED_OPS
+#define BINARY_ELEMENTWISE_BROADCASTED_OPS(_) \
+  /* name | op */                             \
+  _(add, (v_a + v_b))                         \
+  _(sub, (v_a - v_b))                         \
+  _(mul, (v_a * v_b))                         \
+  _(div, (v_a / v_b))                         \
+  _(pow, powf(v_a, v_b))
+
+#define _(name, op) BROADCASTED_BASE(name, op)
+
+BINARY_ELEMENTWISE_BROADCASTED_OPS(_)
+#undef _
+#pragma endregion
+
 #pragma region BINARY_SCALAR_FUNC_OPS
 #define BINARY_SCALAR_OPS(_) \
   /* name | op */            \
@@ -244,7 +308,8 @@ BINARY_SCALAR_ASSIGNMENT_OPS(_)
 #pragma region REDUCE_OPS
 #define REDUCE_OPS(_)                 \
   /* name | op | initial acc value */ \
-  _(sum, (acc + v), 0)                \
+  _(sum, (acc + v), 0.0)              \
+  _(prod, (acc * v), 1.0)             \
   _(min, MIN(acc, v), INFINITY)       \
   _(max, MAX(acc, v), -INFINITY)
 

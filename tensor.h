@@ -182,3 +182,20 @@ bool is_broadcastable_inplace(const tensor_t* a, const tensor_t* b) {
 
   return true;
 }
+
+bool is_broadcastable(const tensor_t* a, const tensor_t* b) {
+  u64 r_a = a->rank;
+  const u64* dims_a = a->dims;
+
+  u64 r_b = b->rank;
+  const u64* dims_b = b->dims;
+
+  for (u64 r = MIN(r_a, r_b); r > 0; --r) {
+    u64 d_a = dims_a[r_a - r];
+    u64 d_b = dims_b[r_b - r];
+    if (d_a == d_b) continue;
+    if (((d_a > d_b) ? (d_a % d_b) : (d_b % d_a)) != 0) return false;
+  }
+
+  return true;
+}

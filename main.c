@@ -8,6 +8,7 @@
 #define PART_3
 #define PART_4
 #define PART_5
+#define PART_6
 
 int main(void) {
 #ifdef PART_1
@@ -105,6 +106,20 @@ int main(void) {
 
     destroy_tensor(b_2);
     destroy_tensor(a_2);
+  }
+#endif
+
+#ifdef PART_6
+  {
+    tensor_t* a = make_tensor_from_shape(2, U_DIMS(2, 3));
+    tensor_t* b = make_tensor_from_shape(3, U_DIMS(4, 1, 6));
+
+    print_with_name(a, "a([2, 3])");
+    print_with_name(b, "b([4, 1, 6])");
+
+    tensor_t* c = op_add_b(a, b);
+
+    print_with_name(c, "a([2, 3]) + b([4, 1, 6])");
   }
 #endif
 
