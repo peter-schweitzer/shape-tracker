@@ -71,49 +71,49 @@
     return a;                                        \
   }
 
-#define BROADCASTABLE_BASE(name, op)                                     \
-  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {               \
-    if (is_same_shape(a, b)) {                                           \
-      LOAD_TENSOR_META(a);                                               \
-                                                                         \
-      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                               \
-      for (u64 idx = 0; idx < numel; ++idx) {                            \
-        IDX2IDXS(idx, idxs, rank, dims)                                  \
-                                                                         \
-        f32* v_a_ptr = get_ptr(a, idxs);                                 \
-        f32 v_b = get(b, idxs);                                          \
-                                                                         \
-        op                                                               \
-      }                                                                  \
-    } else {                                                             \
-      assert(is_broadcastable_inplace(a, b));                            \
-                                                                         \
-      LOAD_TENSOR_META(a);                                               \
-                                                                         \
-      tensor_t* c_b = copy_tensor((tensor_t*)b);                         \
-      u64 rank_b = b->rank;                                              \
-                                                                         \
-      if (rank_b != rank) PAD_TENSOR(c_b, rank_b, rank)                  \
-                                                                         \
-      u64* dims_cb = c_b->dims;                                          \
-                                                                         \
-      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                               \
-      u64 idxs_b[MAX_TENSOR_DIMS] = DIMS(0);                             \
-      for (u64 idx = 0; idx < numel; ++idx) {                            \
-        IDX2IDXS(idx, idxs, rank, dims)                                  \
-                                                                         \
-        for (u64 d = 0; d < rank; ++d) idxs_b[d] = idxs[d] % dims_cb[d]; \
-                                                                         \
-        f32* v_a_ptr = get_ptr(a, idxs);                                 \
-        f32 v_b = get(c_b, idxs_b);                                      \
-                                                                         \
-        op                                                               \
-      }                                                                  \
-                                                                         \
-      destroy_tensor(c_b);                                               \
-    }                                                                    \
-                                                                         \
-    return a;                                                            \
+#define BROADCASTABLE_BASE(name, op)                                      \
+  tensor_t* op_##name##_(tensor_t* a, const tensor_t* b) {                \
+    if (is_same_shape(a, b)) {                                            \
+      LOAD_TENSOR_META(a);                                                \
+                                                                          \
+      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                                \
+      for (u64 idx = 0; idx < numel; ++idx) {                             \
+        IDX2IDXS(idx, idxs, rank, dims)                                   \
+                                                                          \
+        f32* v_a_ptr = get_ptr(a, idxs);                                  \
+        f32 v_b = get(b, idxs);                                           \
+                                                                          \
+        op                                                                \
+      }                                                                   \
+    } else {                                                              \
+      assert(is_broadcastable_inplace(a, b));                             \
+                                                                          \
+      LOAD_TENSOR_META(a);                                                \
+                                                                          \
+      tensor_t* c_b = copy_tensor((tensor_t*)b);                          \
+      u64 rank_b = b->rank;                                               \
+                                                                          \
+      if (rank_b != rank) PAD_TENSOR(c_b, rank_b, rank)                   \
+                                                                          \
+      u64* dims_cb = c_b->dims;                                           \
+                                                                          \
+      u64 idxs[MAX_TENSOR_DIMS] = DIMS(0);                                \
+      u64 idxs_cb[MAX_TENSOR_DIMS] = DIMS(0);                             \
+      for (u64 idx = 0; idx < numel; ++idx) {                             \
+        IDX2IDXS(idx, idxs, rank, dims)                                   \
+                                                                          \
+        for (u64 d = 0; d < rank; ++d) idxs_cb[d] = idxs[d] % dims_cb[d]; \
+                                                                          \
+        f32* v_a_ptr = get_ptr(a, idxs);                                  \
+        f32 v_b = get(c_b, idxs_cb);                                      \
+                                                                          \
+        op                                                                \
+      }                                                                   \
+                                                                          \
+      destroy_tensor(c_b);                                                \
+    }                                                                     \
+                                                                          \
+    return a;                                                             \
   }
 
 #pragma endregion

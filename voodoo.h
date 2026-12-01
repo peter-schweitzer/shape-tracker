@@ -37,25 +37,28 @@
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
-#define IDX2IDXS(idx, idxs, rank, dims) \
-  {                                     \
-    u64 i = idx;                        \
-    for (u64 o = 0; o < rank; ++o) {    \
-      u64 dim = rank - o - 1;           \
-      u64 d = dims[dim];                \
-      idxs[dim] = i % d;                \
-      i /= d;                           \
-    }                                   \
+#define IDX2IDXS(idx, idxs, rank, dims)        \
+  {                                            \
+    u64 i = idx;                               \
+    for (u64 o = 1; o <= rank && i > 0; ++o) { \
+      u64 dim = rank - o;                      \
+                                               \
+      u64 d = dims[dim];                       \
+      idxs[dim] = i % d;                       \
+      i /= d;                                  \
+    }                                          \
   }
 
-#define PP_U64(buff, rank)                                                              \
-  printf("{ ");                                                                         \
-  for (u64 i = 0; i < (rank); ++i) printf("%s%" PRIu64, i == 0 ? "" : ", ", (buff)[i]); \
-  printf(" }\n");
+#define PP_U64(buff, rank)                                                          \
+  printf("{ ");                                                                     \
+  for (u64 i = 0; i < rank; ++i) printf("%s%" PRIu64, i == 0 ? "" : ", ", buff[i]); \
+  printf(" }\n")
 
-#define PP_FIELD(t, name, slug) \
-  printf(#slug ": ");           \
-  PP_U64((t)->name, (t)->rank);
+#define PP_NAMED_U64(buff, rank, name) \
+  printf(#name ": ");                  \
+  PP_U64(buff, rank)
+
+#define PP_FIELD(t, field, name) PP_NAMED_U64((t)->field, (t)->rank, name)
 
 #define PRINT_NAMED_META(t) print_meta_with_name(t, #t)
 #define PRINT_NAMED(t) print_with_name(t, #t)
