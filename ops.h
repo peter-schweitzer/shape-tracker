@@ -584,4 +584,17 @@ tensor_t* op_matmul(const tensor_t* a, const tensor_t* b) {
 }
 #pragma endregion
 
-// TODO: undef macros
+#pragma region UNDEF MACROS
+#undef BROADCASTED_BASE
+#undef BROADCASTABLE_BASE
+#undef BASE_BINARY_SCALAR
+#undef BASE_BINARY_TENSOR
+#undef BASE_BINARY_BASE
+#undef GEN_BINARY_SCALAR_OUT_OF_PLACE_OP
+#undef GEN_BINARY_OUT_OF_PLACE_OP
+#undef GEN_UNARY_OUT_OF_PLACE_OP
+#undef PAD_TENSOR
+#undef SHIFT_PAD_FRONT
+#undef LOAD_TENSOR_META
+#undef LOAD_FIELD
+#pragma endregion
