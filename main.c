@@ -80,15 +80,31 @@ int main(void) {
 #ifdef PART_5
   {
     init_rand();
-    tensor_t* a = make_rand_from_shape(2, U_DIMS(2, 4));
-    tensor_t* b = make_rand_from_shape(2, U_DIMS(2, 2));
+    tensor_t* a_1 = make_rand_from_shape(2, U_DIMS(2, 4));
+    tensor_t* b_1 = make_rand_from_shape(2, U_DIMS(2, 2));
 
-    print_mat_with_name(a, "a([2, 4])");
-    print_mat_with_name(b, "b([2, 2])");
+    print_mat_with_name(a_1, "a([2, 4])");
+    print_mat_with_name(b_1, "b([2, 2])");
 
-    op_add_(a, b);
+    op_add_(a_1, b_1);
 
-    print_mat_with_name(a, "a([2, 4]) + b([2])");
+    print_mat_with_name(a_1, "a([2, 4]) + b([2, 2])");
+
+    destroy_tensor(b_1);
+    destroy_tensor(a_1);
+
+    tensor_t* a_2 = make_rand_from_shape(2, U_DIMS(2, 4));
+    tensor_t* b_2 = make_rand_from_shape(2, U_DIMS(2));
+
+    print_mat_with_name(a_2, "a([2, 4])");
+    print_with_name(b_2, "b([2])");
+
+    op_add_(a_2, b_2);
+
+    print_mat_with_name(a_2, "a([2, 4]) + b([2])");
+
+    destroy_tensor(b_2);
+    destroy_tensor(a_2);
   }
 #endif
 
