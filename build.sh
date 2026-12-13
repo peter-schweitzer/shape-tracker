@@ -1,6 +1,6 @@
-#!/usr/bin/bash
+#!/usr/bin/env bash
 
-set -euxo pipefail
+set -x
 
 gcc --std=gnu23 -Wall -Wextra -pedantic -Wno-variadic-macros -lm main.c -o shapetracker
 

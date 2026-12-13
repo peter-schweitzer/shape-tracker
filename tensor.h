@@ -9,30 +9,21 @@
 #include "rand.h"
 #include "voodoo.h"
 
+typedef enum tensor_mem_t { OWNER = 0, VIEW = 1 } tensor_mem_t;
+
+typedef struct tensor_flags_t {
+  tensor_mem_t mem;
+} tensor_flags_t;
+
 typedef struct tensor_t {
   data_buff_t* buff;
-  // NOTE: is_view could be made into a flags field later to have less padding
-  bool is_view;
+  tensor_flags_t flags;
   u64 n_el;
   u64 rank;
   u64 dims[MAX_TENSOR_DIMS];
   u64 offsets[MAX_TENSOR_DIMS];
   u64 strides[MAX_TENSOR_DIMS];
 } tensor_t;
-
-tensor_t* make_tensor(u64 n_el) {
-  ALLOC_PTR(tensor_t, t);
-
-  t->buff = make_dat_buff(n_el);
-  for (u64 i = 0; i < n_el; ++i) t->buff->data[i] = 1.0 * (i + 1);
-
-  t->n_el = n_el;
-  t->rank = 1;
-  t->dims[0] = n_el;
-  t->strides[0] = 1;
-
-  return t;
-}
 
 tensor_t* make_uninited_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]) {
   u64 n_el = 1;
@@ -76,7 +67,7 @@ void destroy_tensor(tensor_t* t) {
   tensor_t* make_##name##_from_shape(const u64 rank, const u64 dims[MAX_TENSOR_DIMS]) { \
     tensor_t* t = make_uninited_from_shape(rank, dims);                                 \
                                                                                         \
-    f32* data = t->buff->data;                                                          \
+    f32* data = t->buff.cpu->data;                                                      \
     for (u64 i = 0; i < t->n_el; ++i) data[i] = init;                                   \
                                                                                         \
     return t;                                                                           \
@@ -90,7 +81,7 @@ INITIALIZER(_)
 tensor_t* clone_tensor(const tensor_t* t) {
   ALLOC_PTR(tensor_t, c);
   memcpy(c, t, sizeof(tensor_t));
-  c->buff = clone_data_buff(t->buff);
+  c->buff.cpu = clone_data_buff(t->buff.cpu);
 
   return c;
 }

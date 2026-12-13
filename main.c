@@ -3,17 +3,17 @@
 #include "tensor.h"
 #include "voodoo.h"
 
-#define PART_1
-#define PART_2
-#define PART_3
-#define PART_4
-#define PART_5
+#undef PART_1
+#undef PART_2
+#undef PART_3
+#undef PART_4
+#undef PART_5
 #define PART_6
 
 int main(void) {
 #ifdef PART_1
   {
-    tensor_t* t = make_tensor(16);
+    tensor_t* t = make_tensor_from_shape(1, U_DIMS(16));
     print(t);
 
     op_reshape_(t, 2, U_DIMS(4, 4));

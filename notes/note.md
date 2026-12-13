@@ -53,3 +53,15 @@ the called macro takes the info needed and generates a function for each op from
 maybe don't make it too generic?
 I don't like the convention with passing arguments in an array
 maybe have multiple kinds for unary, binary, reduce, … ops with specific parameters
+
+## CUDA
+
+init -> get max thread / block dims
+
+### matmul
+
+matmul dims $i, j, k$
+
+$k$ has to run in same block
+-> $i, j$ can be split across blocks
+

@@ -29,8 +29,8 @@
 
 #define MAKE_TENSOR_FROM_DIMS(t, dims...) tensor_t* t = make_tensor_from_shape(_VA_CNT(u64, dims), U_DIMS(dims))
 
-#define ALLOC_PTR(type, name)        \
-  type* name = malloc(sizeof(type)); \
+#define ALLOC_PTR(type, name)               \
+  type* name = (type*)malloc(sizeof(type)); \
   memset(name, 0, sizeof(type))
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
